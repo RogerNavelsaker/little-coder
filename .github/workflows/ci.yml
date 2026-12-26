@@ -23,16 +23,16 @@ jobs:
       - uses: cachix/cachix-action@v16
         if: env.ACT != 'true'
         with:
-          name: devenv
+          name: rogernavelsaker
 
-      - name: Install devenv
+      - name: Install den
         if: env.ACT != 'true'
         shell: bash
-        run: nix profile add nixpkgs#devenv
+        run: nix profile add github:RogerNavelsaker/den
 
-      - name: Verify in devenv
+      - name: Verify
         if: env.ACT != 'true'
-        run: devenv shell -- bash -e -c 'bun install --frozen-lockfile && bun run verify:ci'
+        run: bun install --frozen-lockfile && bun run verify:ci
 
       - name: Verify in Act runner
         if: env.ACT == 'true'

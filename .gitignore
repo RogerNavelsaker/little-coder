@@ -1,5 +1,7 @@
 # Node / TypeScript
 node_modules/
+.den/.cache
+.den/.gc-root
 .devenv/
 .direnv/
 .DS_Store
