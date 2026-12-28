@@ -1,5 +1,8 @@
-include = ["/workspace/common/main"]
+include = ["/workspace/common/main", "hub.typescript"]
 packages = ["nx.bubblewrap", "nx.direnv", "nx.nushell", "nx.ddgr", "nx.curl", "nx.aria2", "nx.yt-dlp", "rn.burrow", "rn.canopy", "rn.mulch", "rn.plot", "rn.seeds", "rn.trellis", "rn.flyscrape", "rn.linehash"]
+
+[envs]
+hub = "github:RogerNavelsaker/denhub"
 
 [env]
 NODE_ENV = "development"
