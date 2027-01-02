@@ -29,7 +29,8 @@ __pycache__/
 *.pyc
 
 # Claude Code local state
-.claude/
+.claude/*
+!.claude/skills
 
 # Visual-asset generation workspace
 .vhs-work/
