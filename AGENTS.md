@@ -9,10 +9,10 @@ Architecture decisions, issues, and specs live in grove stores in this repo:
 ```sh
 seeds list                    # open issues + backlog
 tl list                       # active specs + plans
-ml query architecture         # architecture patterns + decisions
-ml query tools                # tool surface reference
-ml query tech                 # paths, commands, topology
-ml prime architecture tools   # compact priming prompt
+mulch query --domain architecture   # architecture patterns + decisions
+mulch query --domain tools          # tool surface reference
+mulch query --domain tech         # paths, commands, topology
+mulch prime --domain architecture --render compact   # compact priming prompt
 ```
 
 Grove stores: `.seeds/` `.mulch/` `.trellis/` `.canopy/`
@@ -72,7 +72,7 @@ little-coder/
 1. **The Single Tool Pattern (`sh` as Code-as-Action)**:
    - **Primary Action Primitive**: The agent interacts primarily through a single execution tool: **`sh`** (executing in **Nushell**).
    - **Extensions as Environment Providers**: Rather than registering dozens of bespoke JSON-RPC schemas (which bloat system prompts and trigger context rot on small models), extensions contribute **CLI utilities and Nu modules** directly into the workspace `$PATH`.
-   - **Multi-step Pipelining in 1 Turn**: Agents perform filtering, pagination, and multi-step investigation natively inside the pipeline (e.g. `sd ready | from json | get 0.title`), keeping raw intermediate data out of the LLM context.
+   - **Multi-step Pipelining in 1 Turn**: Agents perform filtering, pagination, and multi-step investigation natively inside the pipeline (e.g. `seeds ready --format json | from json | get 0.title`), keeping raw intermediate data out of the LLM context.
    - **Precision Mutation via `linehash`**: Precision anchored edits (`read`, `edit`, `write`) remain available through `ops[]` with `xxhash32` 4-character hex line anchors to eliminate hallucinated line-drift.
 
 2. **Container-Aware Sandboxing (`burrow` vs. Container)**:
@@ -99,13 +99,13 @@ Instead of bloated JSON tool registries, extensions deliver domain capabilities 
 | **`model-router`** | `little-coder-fbd5` | **Completed**: Asymmetric tri-tier model router (`/role`, `/model-route`, container lock guard). |
 | **`web-tools`** | `little-coder-6ebe` | Read-only web utilities: `fetch`, `search`, `control` CLIs (flyscrape / browser-cli). |
 | **`docs-tools`** | `little-coder-5030` | Document processing: `doc_read`, `doc_ocr`, `doc_extract` via docling CLI. |
-| **`grove`** | `little-coder-bd7f` | Direct environment integration with `sd`, `ml`, `tl`, and `cn` CLIs. |
+| **`grove`** | `little-coder-bd7f` | Direct environment integration with `seeds`, `mulch`, `tl`, and `canopy` CLIs. |
 | **`orientation`** | `little-coder-af1b` | Session resume orientation block (elapsed sleep time, git HEAD status, external file changes). |
 
 ### Multi-Agent Coordination Policy (Minimalist Substrate)
 
 For inter-agent coordination across autonomous workers, `little-coder` adheres strictly to substrate simplicity:
-- **Primary Transport**: Existing tools already in the developer/Warren environment: **`sh`** (Nushell/bash commands), **`seeds`** (`sd` issues/tasks), **`mulch`** (`ml` structured expertise), **`herdr`** (`hrd` background agent IPC & process management), and **`engram`** (persistent memory).
+- **Primary Transport**: Existing tools already in the developer/Warren environment: **`sh`** (Nushell/bash commands), **`seeds`** (issues/tasks), **`mulch`** (structured expertise), **`herdr`** (`hrd` background agent IPC & process management), and **`engram`** (persistent memory).
 - **Deferred Complexity**: Third-party multi-agent abstractions, complex intercom/messenger layers (`pi-intercom`, `pi-messenger`, `pi-subagents`), and Dicklesworthstone CLI swarms are **intentionally deferred** until foundational single-tool execution, context compaction resilience, and ingestion stability are proven in Warren containers.
 
 ### Build flow (build-release.ts)
@@ -219,7 +219,7 @@ Agent process management, background execution, sandboxing, isolation, and inter
 |---|---|---|
 | **`herdr`** | `hrd` | Daemon harness & process manager for agent processes, background tasks, tabs/panes, and agent-to-agent IPC. |
 | **`burrow`** | `bw` | OS-isolated sandbox runtime using `bwrap` (Bubblewrap) for executing untrusted agent code & background tasks. |
-| **`plot`** | `pt` | Typed, queryable coordination object layer binding Seeds issues (`sd`), Mulch records (`ml`), agent prompts, runs, and PRs. |
+| **`plot`** | `pt` | Typed, queryable coordination object layer binding Seeds issues (`seeds`), Mulch records (`mulch`), agent prompts, runs, and PRs. |
 | **`terrarium`** | `tr` | Isolated filesystem and environment runtime wrapper for non-interactive execution sessions. |
 | **`worktrunk`** | `wt` | Workspace worktree manager providing isolated branches/workspaces for concurrent agent execution. |
 
@@ -237,7 +237,7 @@ Agent process management, background execution, sandboxing, isolation, and inter
 
 | Worker | Role & Command |
 |---|---|
-| `planner` | Lead orchestrator (Claude Code / AGY CLI). Manages plots (`pt`), issues (`sd`), and dispatches worker agents. |
+| `planner` | Lead orchestrator (Claude Code / AGY CLI). Manages plots (`pt`), issues (`seeds`), and dispatches worker agents. |
 | `editor` | Code modification agent running via `herdr`: `pi -ne -e npm:pi-continue -e npm:pi-schedule-prompt` inside a `burrow` (`bw`) sandbox. |
 | `tester` | Verification agent running via `herdr`: `pi` (plain) inside a `burrow` (`bw`) sandbox. |
 
@@ -302,9 +302,9 @@ herdr report "EDITOR REPORT: status=done; files=...; tests=...; result=...; bloc
 
 Sequential, never parallel: **editor → wait for `EDITOR REPORT` → tester → wait for `TESTER REPORT` → next task**.
 
-1. Pick next ticket: `sd ready --priority=0..3` (Backlog hidden).
-2. `sd update <id> --status=in_progress`. Bind to plot: `pt link <plot-id> <id>`.
-3. Dispatch to editor via `herdr` with substrate refs (`ml prime --files <paths>`, `sd show <id>`) and explicit acceptance: files to edit, tests to add, `bun run typecheck && bun test <file>` command inside `burrow`.
+1. Pick next ticket: `seeds ready --format json` (Backlog hidden), ranked by priority.
+2. `seeds update <id> --status in-progress`. Bind to plot: `pt link <plot-id> <id>`.
+3. Dispatch to editor via `herdr` with substrate refs (`mulch prime --files <paths>`, `seeds show <id> --format json`) and explicit acceptance: files to edit, tests to add, `bun run typecheck && bun test <file>` command inside `burrow`.
 4. Wait for `EDITOR REPORT` via `herdr`. Do not dispatch tester before it arrives.
 5. After editor reports done on extension code, tester must reload artifacts. Rules:
    - Extension `.ts` source edited (schema, handler, display) → `herdr restart tester` (fresh pi process re-imports the module).
@@ -316,7 +316,7 @@ Sequential, never parallel: **editor → wait for `EDITOR REPORT` → tester →
    - `bun .pi/extensions/basic-tools/src/invoke.ts <tool> '<json>'` → **deterministic ground truth**.
    - `herdr dump tester` → check output stream, rendering, colors, diffs.
    - `herdr log tester` → inspect structured session logs.
-8. On pass: `sd close <id>`, record insight (`ml record ...`), sync plot (`pt sync`), `sd sync && ml sync`. On fail: dispatch fix to editor with dump excerpt as evidence.
+8. On pass: `seeds close <id>`, record insight (`mulch record ...`), sync plot (`pt sync`), `seeds sync && mulch sync`. On fail: dispatch fix to editor with dump excerpt as evidence.
 
 ### Session hygiene
 
@@ -331,18 +331,21 @@ This project uses [Mulch](https://github.com/jayminwest/mulch) for git-native st
 
 **At the start of every session**, run:
 ```
-ml prime
+mulch prime
 ```
 
 This injects compressed domain expertise (architecture patterns, tool surface, tech context) into the agent's system prompt.
 
 **Quick reference:**
-- `ml query <domain>` — Read expertise records for a domain
-- `ml prime [domains...]` — Generate a priming prompt from expertise records
-- `ml record <domain> --type <type> --name <name> "<content>"` — Record a new expertise entry
-- `ml search <query>` — Search across all domains
-- `ml status` — Show record counts per domain
-- `ml sync` — Stage and commit `.mulch/` changes
+- `mulch query --domain <domain>` — Read expertise records for a domain
+- `mulch prime --domain <domain>` — Generate a priming prompt from expertise records
+- `mulch record <domain> --type convention "<text>"` — Record a convention (positional content)
+- `mulch record <domain> --type pattern|reference|guide --name "..." --description "..."` — Record a pattern, reference, or guide
+- `mulch record <domain> --type failure --description "..." --resolution "..."` — Record a failure and its fix
+- `mulch record <domain> --type decision --title "..." --rationale "..."` — Record a decision
+- `mulch search "<text>"` — Search across all domains
+- `mulch status` — Show record counts per domain
+- `mulch sync` — Stage and commit `.mulch/` changes
 
 **Domains:** `architecture` (patterns + decisions), `tools` (surface + parity), `tech` (paths, commands, topology)
 <!-- mulch:end -->
@@ -355,23 +358,23 @@ This project uses [Seeds](https://github.com/jayminwest/seeds) for git-native is
 
 **At the start of every session**, run:
 ```
-sd prime
+seeds prime
 ```
 
 This injects session context: rules, command reference, and workflows.
 
 **Quick reference:**
-- `sd ready` — Find unblocked work
-- `sd create --title "..." --type task --priority 2` — Create issue
-- `sd update <id> --status in_progress` — Claim work
-- `sd close <id>` — Complete work
-- `sd dep add <id> <depends-on>` — Add dependency between issues
-- `sd sync` — Sync with git (run before pushing)
+- `seeds ready --format json` — Find unblocked work
+- `seeds create --title "..." --type task --priority 2` — Create issue
+- `seeds update <id> --status in-progress` — Claim work
+- `seeds close <id>` — Complete work
+- `seeds dep add <id> <depends-on>` — Add dependency between issues
+- `seeds sync` — Sync with git (run before pushing)
 
 ### Before You Finish
-1. Close completed issues: `sd close <id>`
-2. File issues for remaining work: `sd create --title "..."`
-3. Sync and push: `sd sync && git push`
+1. Close completed issues: `seeds close <id>`
+2. File issues for remaining work: `seeds create --title "..."`
+3. Sync and push: `seeds sync && git push`
 <!-- seeds:end -->
 
 <!-- trellis:start -->
@@ -402,27 +405,27 @@ cn prime
 This injects prompt workflow context: commands, conventions, and common workflows.
 
 **Quick reference:**
-- `cn list` — List all prompts
-- `cn render <name>` — View rendered prompt (resolves inheritance)
-- `cn emit --all` — Render prompts to files
-- `cn update <name>` — Update a prompt (creates new version)
-- `cn sync` — Stage and commit .canopy/ changes
+- `canopy list` — List all prompts
+- `canopy render <name>` — View rendered prompt (resolves inheritance)
+- `canopy emit <name> --output <path>` — Render one prompt to a file
+- `canopy update <name> --body '<text>'` — Update a prompt (creates new version)
+- `canopy sync` — Stage and commit .canopy/ changes
 
-**Do not manually edit emitted files.** Use `cn update` to modify prompts, then `cn emit` to regenerate.
+**Do not manually edit emitted files.** Use `canopy update <name> --body '<text>'` to modify prompts, then `canopy emit <name> --output <path>` to regenerate.
 
-**Mulch metadata:** Prompts can declare expertise dependencies via `mulch.prime.domains`, `mulch.prime.files`, `mulch.budget`, `mulch.on_empty`, plus a top-level `extends_mulch` flag (override-by-default; merge with parent when `true`). Canopy never shells out to `ml` — `cn render --json` surfaces the resolved declaration in a top-level `mulch` field for consumers to act on. See SPEC.md "Mulch Metadata".
+**Mulch metadata:** Prompts can declare expertise dependencies via `mulch.prime.domains`, `mulch.prime.files`, `mulch.budget`, `mulch.on_empty`, plus a top-level `extends_mulch` flag (override-by-default; merge with parent when `true`). Canopy never shells out to `mulch` — `canopy render <name> --format json` surfaces the resolved declaration in a top-level `mulch` field for consumers to act on. See SPEC.md "Mulch Metadata".
 <!-- canopy:end -->
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues, specs, and plans are tracked git-natively in Seeds (`sd`, `.seeds/`), analyzed and prioritized across dependency graphs with Terrarium (`tr` / `terrarium`), and paired with Mulch (`ml`, `.mulch/`) for structured expertise, decisions, and outcomes. See `docs/agents/issue-tracker.md`.
+Issues, specs, and plans are tracked git-natively in Seeds (`seeds`, `.seeds/`), analyzed and prioritized across dependency graphs with `seeds triage`, `seeds priority`, and `seeds graph`, and paired with Mulch (`mulch`, `.mulch/`) for structured expertise, decisions, and outcomes. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Default five-role triage label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) applied via `sd label` and ranked with `tr triage` / `tr priority`. See `docs/agents/triage-labels.md`.
+Default five-role triage label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) applied via `seeds label add` and ranked with `seeds triage` / `seeds priority`. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context layout (`GLOSSARY.md` + `docs/adr/` at the repo root), paired with Mulch (`ml prime` / `ml query` / `ml record`) for structured conventions and decisions. See `docs/agents/domain.md`.
+Single-context layout (`GLOSSARY.md` + `docs/adr/` at the repo root), paired with Mulch (`mulch prime` / `mulch query` / `mulch record`) for structured conventions and decisions. See `docs/agents/domain.md`.
